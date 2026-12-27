@@ -185,6 +185,25 @@
   .faq-item h4 { font-size: 14.5px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
   .faq-item p { font-size: 13px; color: var(--text-2); }
 
+  /* FEEDBACK FORM */
+  .fb-card {
+    max-width: 760px; margin: 0 auto; background: var(--surface);
+    border: 1px solid var(--border-hi); border-radius: 18px; padding: 28px 30px;
+    backdrop-filter: blur(14px); box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+  }
+  .fb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .fb-lbl { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .fb-in, .fb-sel, .fb-ta {
+    width: 100%; background: rgba(8, 8, 16, 0.78); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 11px 13px; font-size: 13.5px;
+    font-family: inherit; outline: none; transition: border-color 0.15s;
+  }
+  .fb-in:focus, .fb-sel:focus, .fb-ta:focus { border-color: var(--accent); }
+  .fb-sel option { background: #10101c; color: #f5f5fa; }
+  .fb-ta { min-height: 110px; resize: vertical; }
+  .fb-status { font-size: 13px; font-weight: 700; min-height: 20px; margin: 10px 0 12px; }
+  @media (max-width: 920px) { .fb-grid { grid-template-columns: 1fr; } }
+
   footer {
     border-top: 1px solid var(--border); padding: 28px 0 38px; margin-top: 24px;
     color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
@@ -214,6 +233,7 @@
       <a href="#ozellikler">Özellikler</a>
       <a href="#nasil">Nasıl Çalışır?</a>
       <a href="#sss">SSS</a>
+      <a href="#geribildirim">Hata Bildir / Öneri</a>
     </nav>
     <a class="btn btn-primary" id="nav-dl-btn" href="https://github.com/airfpsz06/snt-ai-valorant-koc/releases/download/v2.3.0/SNT-AI-Valorant-Koc.exe">
       ⬇ Ücretsiz İndir
@@ -381,6 +401,41 @@
     </div>
   </section>
 
+  <!-- FEEDBACK & BUG REPORT -->
+  <section id="geribildirim">
+    <div class="sec-head">
+      <span class="pill red">💬 HATA BİLDİRİMİ &amp; GERİ BİLDİRİM</span>
+      <h2>Bir Hata mı Buldun veya Önerin mi Var?</h2>
+      <p>Uygulamada karşılaştığın herhangi bir hatayı, yanlış analizi veya eklenmesini istediğin özelliği doğrudan geliştirici panelimize ilet.</p>
+    </div>
+    <div class="fb-card">
+      <div class="fb-grid">
+        <div>
+          <label class="fb-lbl" for="fb-cat">Kategori</label>
+          <select class="fb-sel" id="fb-cat">
+            <option value="Hata Bildirimi">🐛 Hata Bildirimi (Bug)</option>
+            <option value="Analiz Yanlıştı">🎯 Analiz / Koçluk Geri Bildirimi</option>
+            <option value="Özellik Önerisi">💡 Yeni Özellik Önerisi</option>
+            <option value="Ödeme / Kredi">⚡ Kredi / Reklam Desteği</option>
+            <option value="Diğer">📩 Diğer</option>
+          </select>
+        </div>
+        <div>
+          <label class="fb-lbl" for="fb-user">Kullanıcı Adın veya Discord (Opsiyonel)</label>
+          <input class="fb-in" id="fb-user" maxlength="60" placeholder="örn: @kullanici / discord_nick" />
+        </div>
+      </div>
+      <div style="margin-bottom:4px;">
+        <label class="fb-lbl" for="fb-msg">Mesajın / Hata Detayı</label>
+        <textarea class="fb-ta" id="fb-msg" maxlength="1400" placeholder="Ne oldu, hangi ekranda veya hangi klipte yaşadın? Kısaca yaz, hemen bakalım..."></textarea>
+      </div>
+      <div class="fb-status" id="fb-status"></div>
+      <button class="btn btn-primary btn-lg" id="fb-submit-btn" style="width:100%;" onclick="sendSiteFeedback()">
+        📨 Geliştiriciye Gönder
+      </button>
+    </div>
+  </section>
+
   <footer>
     <div><strong>SNT-AI Valorant Koç</strong> • sntfpsz</div>
     <div>Valorant, Riot Games'in tescilli markasıdır. Bu uygulama Riot Games ile resmi olarak bağlantılı değildir.</div>
@@ -411,6 +466,57 @@
     if (bver) bver.textContent = tag;
   } catch (_) {}
 })();
+
+async function sendSiteFeedback() {
+  const cat = document.getElementById("fb-cat").value;
+  const user = document.getElementById("fb-user").value.trim();
+  const msg = document.getElementById("fb-msg").value.trim();
+  const st = document.getElementById("fb-status");
+  const btn = document.getElementById("fb-submit-btn");
+  if (msg.length < 6) {
+    st.style.color = "#ff4655";
+    st.textContent = "Lütfen en az 6 karakterlik bir açıklama yaz.";
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Gönderiliyor...";
+  st.textContent = "";
+  try {
+    const SB_URL = "https://dkgrgdvycffqyeyuxjxu.supabase.co";
+    const SB_ANON = "sb_publishable_3lSbQrQQBrRAJdhhrMi-gg_9RcUWuFT";
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/submit_feedback`, {
+      method: "POST",
+      headers: {
+        "apikey": SB_ANON,
+        "Authorization": `Bearer ${SB_ANON}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_source: "web",
+        p_category: cat,
+        p_username: user,
+        p_contact: user,
+        p_message: msg,
+        p_app_version: document.getElementById("bot-ver-txt")?.textContent || "web",
+      }),
+    });
+    const data = await r.json();
+    if (r.ok && data && data.ok) {
+      st.style.color = "#22c55e";
+      st.textContent = "✓ " + (data.message || "Geri bildirimin bize ulaştı, teşekkürler!");
+      document.getElementById("fb-msg").value = "";
+    } else {
+      st.style.color = "#ff4655";
+      st.textContent = (data && data.message) || "Gönderilemedi, lütfen biraz sonra tekrar dene.";
+    }
+  } catch (e) {
+    st.style.color = "#ff4655";
+    st.textContent = "Bağlantı hatası: İnternetini kontrol edip tekrar dene.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📨 Geliştiriciye Gönder";
+  }
+}
 </script>
 </body>
 </html>
