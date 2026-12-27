@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SNT-AI Valorant Koç — Radiant / VCT Seviyesi AI Klip Analizi</title>
+<meta name="description" content="Valorant kliplerini gerçek maç verisi ve stereo sesle eşleştirip Radiant/VCT disiplininde saniye saniye analiz eden yapay zeka koçu. 3 ücretsiz hakla hemen başla." />
+<style>
+  :root {
+    --bg: #06060b;
+    --surface: rgba(15, 15, 26, 0.72);
+    --surface-2: rgba(22, 22, 38, 0.78);
+    --border: rgba(255, 255, 255, 0.1);
+    --border-hi: rgba(139, 92, 246, 0.45);
+    --accent: #8b5cf6;
+    --accent-hi: #a78bfa;
+    --crimson: #ff4655;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --text: #f5f5fa;
+    --text-2: #c8c9df;
+    --muted: #8b8da8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* BACKGROUND GLOWS & GRID */
+  .bg-fx {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 45% at 15% 10%, rgba(139, 92, 246, 0.22), transparent 65%),
+      radial-gradient(ellipse 55% 45% at 88% 18%, rgba(255, 70, 85, 0.14), transparent 65%),
+      radial-gradient(ellipse 50% 45% at 50% 95%, rgba(14, 165, 233, 0.14), transparent 65%),
+      #06060b;
+  }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.22;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, #000 35%, transparent 100%);
+  }
+
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: "Consolas", "Cascadia Code", ui-monospace, monospace; }
+
+  /* NAVBAR */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: rgba(6, 6, 11, 0.78);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav {
+    height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+  .brand-logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #4c1d95);
+    display: grid; place-items: center; font-weight: 900; font-size: 18px; color: #fff;
+    box-shadow: 0 0 22px rgba(139, 92, 246, 0.45);
+  }
+  .brand-txt strong { display: block; font-size: 15.5px; letter-spacing: 0.4px; line-height: 1.1; }
+  .brand-txt span { font-size: 10px; letter-spacing: 3px; color: var(--muted); }
+  .nav-links { display: flex; align-items: center; gap: 24px; }
+  .nav-links a { color: var(--text-2); text-decoration: none; font-size: 13.5px; font-weight: 600; transition: color 0.15s; }
+  .nav-links a:hover { color: #fff; }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+    text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06); color: var(--text);
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s;
+  }
+  .btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.25); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #6d28d9);
+    border-color: rgba(167, 139, 250, 0.55); color: #fff;
+    box-shadow: 0 10px 30px rgba(139, 92, 246, 0.35);
+  }
+  .btn-primary:hover { background: linear-gradient(135deg, #9d74ff, #7c3aed); box-shadow: 0 14px 36px rgba(139, 92, 246, 0.5); }
+  .btn-lg { padding: 15px 28px; font-size: 15px; border-radius: 12px; }
+
+  /* PILLS */
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 13px; border-radius: 99px; font-size: 12px; font-weight: 700;
+    background: rgba(139, 92, 246, 0.16); border: 1px solid rgba(139, 92, 246, 0.38);
+    color: var(--accent-hi);
+  }
+  .pill.green { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.38); color: #86efac; }
+  .pill.red { background: rgba(255, 70, 85, 0.14); border-color: rgba(255, 70, 85, 0.38); color: #fda4af; }
+
+  /* HERO */
+  .hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 42px; align-items: center; }
+  .hero h1 {
+    font-size: clamp(34px, 4.5vw, 52px); font-weight: 900; line-height: 1.1;
+    letter-spacing: -1px; margin: 18px 0 16px;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(90deg, #c4b5fd 0%, #8b5cf6 50%, #ff4655 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p.lead { font-size: 16px; color: var(--text-2); max-width: 540px; margin-bottom: 26px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: var(--muted); }
+  .meta-row span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* LIVE VCT SCORECARD PREVIEW MOCKUP */
+  .mock-card {
+    background: var(--surface); border: 1px solid var(--border-hi);
+    border-radius: 18px; padding: 20px 22px; backdrop-filter: blur(16px);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), 0 0 40px rgba(139, 92, 246, 0.14);
+  }
+  .mock-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .mock-score-row { display: grid; grid-template-columns: 118px 1fr; gap: 16px; align-items: center; margin-bottom: 14px; }
+  .mock-total {
+    text-align: center; padding: 14px 10px; border-radius: 12px;
+    background: rgba(245, 158, 11, 0.12); border: 2px solid var(--amber);
+  }
+  .mock-total .num { font-size: 28px; font-weight: 900; color: var(--amber); line-height: 1.1; }
+  .mock-total .sub { font-size: 10.5px; font-weight: 700; color: #fcd34d; margin-top: 3px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 28px; gap: 8px; align-items: center; font-size: 11.5px; margin-bottom: 6px; }
+  .bar-track { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; }
+  .mock-moment {
+    padding: 11px 13px; border-radius: 11px;
+    background: rgba(255, 70, 85, 0.1); border: 1px solid rgba(255, 70, 85, 0.32);
+    font-size: 12px; color: var(--text-2);
+  }
+  .mock-moment strong { color: #fda4af; display: block; margin-bottom: 3px; }
+  .mock-moment .fix { color: #86efac; margin-top: 5px; font-weight: 600; display: block; }
+
+  /* SECTIONS */
+  section { padding: 54px 0; }
+  .sec-head { text-align: center; max-width: 680px; margin: 0 auto 38px; }
+  .sec-head h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.5px; margin: 10px 0 8px; }
+  .sec-head p { color: var(--muted); font-size: 14.5px; }
+
+  .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px; backdrop-filter: blur(12px);
+    transition: border-color 0.18s, transform 0.18s;
+  }
+  .card:hover { border-color: var(--border-hi); transform: translateY(-2px); }
+  .card-ico {
+    width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
+    font-size: 20px; margin-bottom: 14px;
+    background: rgba(139, 92, 246, 0.16); border: 1px solid rgba(139, 92, 246, 0.32);
+  }
+  .card h3 { font-size: 16px; font-weight: 800; margin-bottom: 7px; }
+  .card p { font-size: 13.5px; color: var(--text-2); }
+
+  /* HOW IT WORKS */
+  .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step-num { font-size: 12px; font-weight: 800; color: var(--accent-hi); letter-spacing: 1px; margin-bottom: 8px; }
+
+  /* FREE & REFERRAL BANNER */
+  .banner {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(34, 197, 94, 0.12));
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    border-radius: 20px; padding: 34px 36px;
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  }
+  .banner h2 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+  .banner p { color: var(--text-2); max-width: 620px; font-size: 14.5px; }
+
+  /* FAQ */
+  .faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .faq-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+  .faq-item h4 { font-size: 14.5px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  .faq-item p { font-size: 13px; color: var(--text-2); }
+
+  footer {
+    border-top: 1px solid var(--border); padding: 28px 0 38px; margin-top: 24px;
+    color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+
+  @media (max-width: 920px) {
+    .hero { grid-template-columns: 1fr; padding-top: 42px; }
+    .feat-grid, .steps-grid, .faq-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-fx"></div>
+<div class="bg-grid"></div>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#">
+      <div class="brand-logo">V</div>
+      <div class="brand-txt">
+        <strong>VALORANT KOÇ</strong>
+        <span>SNTFPSZ • AI SUITE</span>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#nasil">Nasıl Çalışır?</a>
+      <a href="#sss">SSS</a>
+    </nav>
+    <a class="btn btn-primary" id="nav-dl-btn" href="https://github.com/airfpsz06/snt-ai-valorant-koc/releases/download/v2.3.0/SNT-AI-Valorant-Koc.exe">
+      ⬇ Ücretsiz İndir
+    </a>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- HERO -->
+  <section class="hero">
+    <div>
+      <span class="pill" id="hero-ver-pill">✦ v2.3.0 • Windows 10 / 11 • Kurulumsuz .EXE</span>
+      <h1>Boş Övgü Yok.<br/><span class="grad">Radiant / VCT Disiplininde</span><br/>Gerçek Hata Analizi.</h1>
+      <p class="lead">
+        Valorant klibini sürükle bırak — <strong>SNT-AI Koç</strong> görüntüyü, stereo ayak seslerini ve gerçek maç verini birebir eşleştirip rol hatanı, açı geometrini ve eksik callout'larını saniyesiyle önüne serer.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" id="hero-dl-btn" href="https://github.com/airfpsz06/snt-ai-valorant-koc/releases/download/v2.3.0/SNT-AI-Valorant-Koc.exe">
+          ⬇ Windows İçin İndir (.EXE)
+        </a>
+        <a class="btn btn-lg" href="#ozellikler">Özellikleri Gör</a>
+      </div>
+      <div class="meta-row">
+        <span>🎁 <strong>3 Ücretsiz Analiz Hakkı</strong> (Davet koduyla 4!)</span>
+        <span>🎙️ <strong>Stereo Sesli Video Analizi</strong></span>
+        <span>🔄 <strong>Otomatik Güncelleme</strong></span>
+      </div>
+    </div>
+
+    <!-- LIVE MOCKUP CARD -->
+    <div class="mock-card">
+      <div class="mock-top">
+        <div>
+          <strong style="font-size:14px;">Lotus — 15. Tur (Jett • Saldırı)</strong>
+          <div style="font-size:11px;color:var(--muted);">Gerçek Lobi: Diamond 2 • SNT-AI Pro+</div>
+        </div>
+        <span class="pill green">🎙️ Sesli Video</span>
+      </div>
+      <div class="mock-score-row">
+        <div class="mock-total">
+          <div class="num">58/100</div>
+          <div class="sub">Jett • Orta Seviye</div>
+        </div>
+        <div>
+          <div class="bar-row"><span>Rol Disiplini</span><div class="bar-track"><div class="bar-fill" style="width:46%;background:#ff4655;"></div></div><strong class="mono" style="color:#ff4655;">46</strong></div>
+          <div class="bar-row"><span>Konum &amp; Açı</span><div class="bar-track"><div class="bar-fill" style="width:62%;background:#f59e0b;"></div></div><strong class="mono" style="color:#f59e0b;">62</strong></div>
+          <div class="bar-row"><span>Zamanlama</span><div class="bar-track"><div class="bar-fill" style="width:54%;background:#f59e0b;"></div></div><strong class="mono" style="color:#f59e0b;">54</strong></div>
+          <div class="bar-row"><span>Yetenek</span><div class="bar-track"><div class="bar-fill" style="width:74%;background:#22c55e;"></div></div><strong class="mono" style="color:#22c55e;">74</strong></div>
+          <div class="bar-row"><span>Karar</span><div class="bar-track"><div class="bar-fill" style="width:56%;background:#f59e0b;"></div></div><strong class="mono" style="color:#f59e0b;">56</strong></div>
+        </div>
+      </div>
+      <div class="mock-moment">
+        <strong>● HATA #1 — Klip 00:21 • A Main Görüş Boşluğu &amp; Pasif Entry</strong>
+        Sis içine bıçakla koşup A Main açısını haber vermeden bıraktın; sol kulaktan gelen flank ayak sesine tepki vermedin.
+        <span class="fix">✓ Doğrusu: Kutu arkasından tek adım jiggle ile A Main info tut, "A Main kapalı" callout'u verip takım arkadaşını trade mesafesinde koru.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="ozellikler">
+    <div class="sec-head">
+      <span class="pill">✦ VCT KOÇLUK MOTORU</span>
+      <h2>Sadece "Aim Çalış" Demeyen Tek Koç</h2>
+      <p>Her klip, gerçek maç verin (taraf, lobi elosu, kill feed) ve stereo ses kanalıyla birleştirilip objektif puanlanır.</p>
+    </div>
+
+    <div class="feat-grid">
+      <div class="card">
+        <div class="card-ico">⚡</div>
+        <h3>4 Rol Anayasası</h3>
+        <p>Düellocu, Kontrol Uzmanı, Öncü ve Gözcü rollerinin her biri kendi VCT görev disiplinine göre denetlenir — skor alsan bile rol hatası affedilmez.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🎙️</div>
+        <h3>Stereo Sesli Video Analizi</h3>
+        <p>Büyük 1080p klipler bile saniyeler içinde stereo sesini koruyarak optimize edilir. AI; ayak sesi yönünü, Spike sesini ve mikrofon callout'larını duyar.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🎬</div>
+        <h3>Hata Karesi İnceleyici &amp; PNG Karne</h3>
+        <p>Tek tıkla tam hata yaptığın saniyenin karesine atla, üstünde hata + eksik info + doğru hamle notuyla gör ve 1080×600 VCT karneni PNG olarak paylaş.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🗺</div>
+        <h3>7 Harita Meta Kompları</h3>
+        <p>2026 rekabetçi harita havuzunun her haritası için güncel Saldırı &amp; Savunma kompları ve geçmiş hatalarına özel "Maç Öncesi Sakın Yapma" kartı.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🎯</div>
+        <h3>Kişisel Antrenman Reçetesi</h3>
+        <p>Rank hedefine, günlük oyun saatine ve sahip olduğun uygulamalara göre (KovaaK's Share Code, Aimlabs veya Sadece Valorant Poligon &amp; DM) 15 dk program.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🎨</div>
+        <h3>Şeffaf Cam Arayüz &amp; Kredi Koruması</h3>
+        <p>Kendi duvar kağıdını yükle, kart şeffaflığını ve 2 farklı menü düzenini seç. Analiz herhangi bir sebeple başarısız olursa kredin kesinlikle düşülmez.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="nasil">
+    <div class="sec-head">
+      <span class="pill green">✦ 60 SANİYEDE BAŞLA</span>
+      <h2>Kurulum Yok, API Ayarı Yok</h2>
+      <p>Tek .EXE dosyasını indir, hesabını aç ve ilk klibini hemen analiz et.</p>
+    </div>
+    <div class="steps-grid">
+      <div class="card">
+        <div class="step-num">ADIM 01</div>
+        <h3>İndir &amp; Hesap Oluştur</h3>
+        <p><code>SNT-AI-Valorant-Koc.exe</code> dosyasını çalıştır. Yeni bilgisayarlara <strong>3 ücretsiz analiz hakkı</strong> anında tanımlanır (arkadaş davet koduyla <strong>4 hak</strong>).</p>
+      </div>
+      <div class="card">
+        <div class="step-num">ADIM 02</div>
+        <h3>Klibini Sürükle Bırak</h3>
+        <p>Medal, ShadowPlay veya OBS klibini üst bara bırak. Riot ID'nle gerçek maç verin ve tur kayıtların otomatik eşleşsin.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">ADIM 03</div>
+        <h3>Hatalarını Gör &amp; Rank Atla</h3>
+        <p>5 boyutlu VCT karneni, hata karelerini ve kronik hatalarına göre hazırlanan gelişim raporunu alıp bir sonraki maçta uygula.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREE & REFERRAL CTA -->
+  <section>
+    <div class="banner">
+      <div>
+        <span class="pill green" style="margin-bottom:10px;">🎁 ÜCRETSİZ HAK KAZANMA</span>
+        <h2>Kredin Bitse Bile Ücretsiz Devam Et!</h2>
+        <p>Uygulama içinden kısa reklam izleyerek her gün ücretsiz analiz hakkı kazanabilir veya davet kodunu arkadaşlarınla paylaşarak her yeni kayıt başına <strong>+2 ekstra hak</strong> toplayabilirsin.</p>
+      </div>
+      <a class="btn btn-primary btn-lg" id="bot-dl-btn" href="https://github.com/airfpsz06/snt-ai-valorant-koc/releases/download/v2.3.0/SNT-AI-Valorant-Koc.exe">
+        ⬇ Hemen İndir (<span id="bot-ver-txt">v2.3.0</span>)
+      </a>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="sss">
+    <div class="sec-head">
+      <span class="pill">✦ SIKÇA SORULANLAR</span>
+      <h2>Başlamadan Önce Bilmen Gerekenler</h2>
+    </div>
+    <div class="faq-grid">
+      <div class="faq-item">
+        <h4>Windows "Bilgisayarınızı korudu" (SmartScreen) uyarısı çıkarsa?</h4>
+        <p>Bağımsız masaüstü uygulamalarında Windows ilk açılışta dijital imza uyarısı gösterebilir. Ekranda <strong>"Ek bilgi" → "Yine de çalıştır"</strong> diyerek güvenle açabilirsin.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Riot / Vanguard ile çakışır mı, ban riski var mı?</h4>
+        <p><strong>Kesinlikle hayır.</strong> SNT-AI oyunun belleğine, dosyalarına veya Vanguard'a hiç dokunmaz — yalnızca senin kaydettiğin video klibini ve resmi maç geçmişini analiz eder.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Yeni sürüm çıkınca tekrar siteden mi indireceğim?</h4>
+        <p>Hayır! Uygulama yeni sürüm çıktığında üst barda yeşil <strong>⬆ Güncelle</strong> butonu gösterir; tek tıkla kendini otomatik günceller.</p>
+      </div>
+      <div class="faq-item">
+        <h4>Analizlerim başkalarıyla paylaşılır mı?</h4>
+        <p>Hayır. Tüm geçmiş analizlerin, profilin ve kliplerin yalnızca kendi bilgisayarında, hesabına özel izole dosyalarda saklanır.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div><strong>SNT-AI Valorant Koç</strong> • sntfpsz</div>
+    <div>Valorant, Riot Games'in tescilli markasıdır. Bu uygulama Riot Games ile resmi olarak bağlantılı değildir.</div>
+  </footer>
+</main>
+
+<script>
+// GitHub Releases'ten en güncel sürümü ve .exe indirme linkini otomatik çeker
+(async function syncLatestRelease() {
+  try {
+    const r = await fetch("https://api.github.com/repos/airfpsz06/snt-ai-valorant-koc/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" }
+    });
+    if (!r.ok) return;
+    const data = await r.json();
+    const tag = data.tag_name || "v2.3.0";
+    const asset = (data.assets || []).find(a => (a.name || "").toLowerCase().endsWith(".exe"));
+    const dlUrl = asset?.browser_download_url || data.html_url;
+    if (dlUrl) {
+      ["nav-dl-btn", "hero-dl-btn", "bot-dl-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.href = dlUrl;
+      });
+    }
+    const pill = document.getElementById("hero-ver-pill");
+    if (pill) pill.textContent = `✦ ${tag} • Windows 10 / 11 • Kurulumsuz .EXE`;
+    const bver = document.getElementById("bot-ver-txt");
+    if (bver) bver.textContent = tag;
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>
